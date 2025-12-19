@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>App Promissória</title>
+    
+    <!-- Meta tags para comportamento de App -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1e293b">
+    
+    <!-- Ícone para quando adicionar à tela inicial (Placeholder Data URI) -->
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📄</text></svg>">
+
+    <!-- Bibliotecas Externas -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/imask"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700;800&display=swap');
+
+        :root {
+            --ui-font: 'Inter', sans-serif;
+            --doc-font: 'Libre Baskerville', serif;
+        }
+
+        body { font-family: var(--ui-font); -webkit-tap-highlight-color: transparent; }
+
+        /* Página A4 Física */
+        .a4-page {
+            width: 210mm;
+            height: 297mm;
+            padding: 15mm;
+            margin: 0 auto 20px auto;
+            background: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            overflow: hidden;
+            border: 1px solid #e5e7eb;
+            /* Importante para renderização nítida em mobile */
+            transform-origin: top center; 
+        }
+
+        /* Elementos de Segurança e Design */
+        .guilloche-bg {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0.05;
+            pointer-events: none;
+            z-index: 0;
+            background-image: radial-gradient(circle at 1px 1px, #000 1px, transparent 0);
+            background-size: 10px 10px;
+        }
+
+        .doc-content {
+            font-family: var(--doc-font);
+            color: #1a1a1a;
+            position: relative;
+            z-index: 10;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Estilos do Documento */
+        .header-box { border: 2px solid #000; padding: 10px; margin-bottom: 15px; text-align: center; background-color: #f9fafb; }
+        h1.doc-title { font-size: 16pt; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; margin: 0; line-height: 1.1; }
+        .doc-subtitle { font-size: 9pt; font-weight: normal; text-transform: uppercase; margin-top: 3px; color: #4b5563; }
+        .section-box { border: 1px solid #333; padding: 10px; margin-bottom: 10px; background: #fff; }
+        .section-title { font-size: 9pt; font-weight: bold; text-transform: uppercase; background-color: #333; color: #fff; padding: 3px 8px; margin: -10px -10px 8px -10px; display: block; }
+        .field-row { margin-bottom: 6px; display: flex; align-items: baseline; flex-wrap: wrap; }
+        .field-label { font-size: 8pt; font-weight: bold; text-transform: uppercase; margin-right: 5px; color: #374151; min-width: 70px; }
+        .field-value { font-size: 10pt; border-bottom: 1px dotted #9ca3af; flex: 1; padding-left: 5px; color: #000; font-weight: 500; line-height: 1.2; text-transform: capitalize; }
+        .legal-text { font-size: 10pt; line-height: 1.4; text-align: justify; margin-bottom: 8px; padding: 0 5px; }
+        .value-highlight { font-size: 12pt; font-weight: bold; background-color: #f3f4f6; padding: 3px 8px; border: 1px dashed #6b7280; display: inline-block; margin-top: 2px; }
+        .signatures-area { margin-top: auto; padding-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .signature-block { text-align: center; }
+        .signature-line { border-top: 1.5px solid #000; margin-bottom: 4px; width: 90%; margin-left: auto; margin-right: auto; }
+        .sign-label { font-size: 7pt; text-transform: uppercase; font-weight: bold; }
+        .footer-legal { margin-top: 15px; border-top: 1px solid #000; padding-top: 5px; font-size: 7pt; color: #555; font-family: var(--ui-font); text-align: justify; line-height: 1.2; }
+
+        /* Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar { height: 4px; width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+        /* Tabs de Navegação Mobile */
+        .mobile-tab {
+            transition: all 0.3s;
+            border-bottom: 2px solid transparent;
+        }
+        .mobile-tab.active {
+            border-bottom-color: #1e293b;
+            color: #1e293b;
+            font-weight: bold;
+        }
+
+        /* Impressão */
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; margin: 0; padding: 0; overflow: visible; }
+            .a4-page { margin: 0; box-shadow: none; page-break-after: always; height: 297mm; width: 210mm; border: none; padding: 15mm; transform: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col h-screen overflow-hidden">
+
+    <!-- Cabeçalho Mobile -->
+    <header class="bg-slate-800 text-white p-4 shadow-md z-30 shrink-0 flex justify-between items-center no-print">
+        <h1 class="text-lg font-bold flex items-center gap-2">
+            <span>📄</span> App Promissória
+        </h1>
+        <button onclick="downloadPDF()" class="bg-emerald-500 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow active:scale-95 transition">
+            Baixar PDF
+        </button>
+    </header>
+
+    <!-- Navegação Mobile (Tabs) -->
+    <div class="flex bg-white border-b border-gray-200 no-print shrink-0 lg:hidden">
+        <button onclick="switchTab('edit')" id="tab-edit" class="mobile-tab active flex-1 py-3 text-sm text-center text-slate-600">
+            ✏️ Editar
+        </button>
+        <button onclick="switchTab('preview')" id="tab-preview" class="mobile-tab flex-1 py-3 text-sm text-center text-slate-600">
+            👁️ Visualizar
+        </button>
+    </div>
+
+    <div class="flex flex-1 overflow-hidden relative">
+        
+        <!-- PAINEL DE EDIÇÃO (Formulário) -->
+        <aside id="panel-edit" class="w-full lg:w-[400px] bg-white h-full flex flex-col border-r border-gray-300 z-20 absolute lg:static transition-transform duration-300 translate-x-0 overflow-y-auto custom-scroll pb-20 lg:pb-0">
+            
+            <div class="p-4 space-y-4">
+                <!-- Seção Rápida -->
+                <div class="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                    <h3 class="text-xs font-bold text-blue-800 uppercase mb-2">💰 Valores e Prazos</h3>
+                    <div class="grid grid-cols-2 gap-2 mb-2">
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-500 uppercase">Valor Total</label>
+                            <input type="text" id="val_total" class="input-std font-bold text-blue-700" placeholder="R$ 0,00">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-500 uppercase">Parcelas</label>
+                            <input type="number" id="num_parcelas" value="1" min="1" max="60" class="input-std">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-500 uppercase">1º Vencimento</label>
+                            <input type="date" id="data_inicio" class="input-std">
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-bold text-gray-500 uppercase">Nº Controle</label>
+                            <input type="text" id="num_controle" value="001/2025" class="input-std">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Acordeões para Mobile -->
+                <details class="group bg-white border border-gray-200 rounded-lg open" open>
+                    <summary class="flex justify-between items-center font-medium cursor-pointer list-none p-3 bg-gray-50 rounded-t-lg group-open:border-b">
+                        <span class="text-xs font-bold text-gray-600 uppercase">👤 Credor (Você)</span>
+                        <span class="transition group-open:rotate-180">
+                            <svg fill="none" height="20" shape-rendering="geometricPrecision" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="20"><path d="M6 9l6 6 6-6"></path></svg>
+                        </span>
+                    </summary>
+                    <div class="text-neutral-600 p-3 group-open:animate-fadeIn">
+                        <div class="flex justify-end mb-2">
+                            <button onclick="saveData()" class="text-[10px] bg-blue-100 text-blue-700 px-2 py-1 rounded font-bold">Salvar Meus Dados</button>
+                        </div>
+                        <input type="text" id="credor_nome" placeholder="Nome / Razão Social" class="input-std">
+                        <input type="text" id="credor_doc" placeholder="CPF / CNPJ" class="input-std">
+                        <input type="text" id="credor_qualif" placeholder="Nacionalidade, Est. Civil, Profissão" class="input-std">
+                        <input type="text" id="credor_end" placeholder="Endereço Completo" class="input-std">
+                    </div>
+                </details>
+
+                <details class="group bg-white border border-gray-200 rounded-lg">
+                    <summary class="flex justify-between items-center font-medium cursor-pointer list-none p-3 bg-gray-50 rounded-t-lg group-open:border-b">
+                        <span class="text-xs font-bold text-gray-600 uppercase">🤝 Devedor</span>
+                        <span class="transition group-open:rotate-180">
+                            <svg fill="none" height="20" shape-rendering="geometricPrecision" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="20"><path d="M6 9l6 6 6-6"></path></svg>
+                        </span>
+                    </summary>
+                    <div class="text-neutral-600 p-3 group-open:animate-fadeIn">
+                        <input type="text" id="dev_nome" placeholder="Nome Completo" class="input-std">
+                        <div class="grid grid-cols-2 gap-2 mb-1">
+                            <input type="text" id="dev_cpf" placeholder="CPF" class="input-std">
+                            <input type="text" id="dev_rg" placeholder="RG" class="input-std">
+                        </div>
+                        <input type="text" id="dev_qualif" placeholder="Nacionalidade / Est. Civil" class="input-std">
+                        <input type="text" id="dev_prof" placeholder="Profissão" class="input-std">
+                        <input type="text" id="dev_end" placeholder="Endereço Completo" class="input-std">
+                    </div>
+                </details>
+
+                <details class="group bg-white border border-gray-200 rounded-lg">
+                    <summary class="flex justify-between items-center font-medium cursor-pointer list-none p-3 bg-gray-50 rounded-t-lg group-open:border-b">
+                        <span class="text-xs font-bold text-gray-600 uppercase">🛡️ Avalista (Opcional)</span>
+                        <span class="transition group-open:rotate-180">
+                            <svg fill="none" height="20" shape-rendering="geometricPrecision" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="20"><path d="M6 9l6 6 6-6"></path></svg>
+                        </span>
+                    </summary>
+                    <div class="text-neutral-600 p-3 group-open:animate-fadeIn">
+                        <input type="text" id="ava_nome" placeholder="Nome Completo" class="input-std">
+                        <div class="grid grid-cols-2 gap-2 mb-1">
+                            <input type="text" id="ava_cpf" placeholder="CPF" class="input-std">
+                            <input type="text" id="ava_rg" placeholder="RG" class="input-std">
+                        </div>
+                        <input type="text" id="ava_prof" placeholder="Profissão" class="input-std">
+                        <input type="text" id="ava_end" placeholder="Endereço Completo" class="input-std">
+                    </div>
+                </details>
+
+                <div class="p-3 bg-gray-50 border rounded-lg">
+                    <h3 class="text-xs font-bold text-gray-600 uppercase mb-1">📍 Praça de Pagamento</h3>
+                    <input type="text" id="praca_cidade" placeholder="Cidade - UF" class="input-std">
+                </div>
+                
+                <!-- Espaço extra para scroll no mobile -->
+                <div class="h-20 lg:hidden"></div>
+            </div>
+        </aside>
+
+        <!-- PAINEL DE VISUALIZAÇÃO (Preview) -->
+        <main id="panel-preview" class="flex-1 overflow-hidden bg-gray-200 flex flex-col items-center absolute lg:static w-full h-full translate-x-full lg:translate-x-0 transition-transform duration-300 z-10">
+            <div class="w-full h-full overflow-auto p-4 custom-scroll flex flex-col items-center" id="scroll-container">
+                <div id="print-area" class="origin-top transition-transform bg-white shadow-lg">
+                    <!-- Páginas injetadas via JS -->
+                </div>
+                <div class="h-20 shrink-0"></div> <!-- Espaçador -->
+            </div>
+            
+            <!-- Botão Flutuante Mobile -->
+            <button onclick="downloadPDF()" class="lg:hidden absolute bottom-6 right-6 bg-slate-800 text-white p-4 rounded-full shadow-xl z-50 flex items-center gap-2 active:scale-95 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+            </button>
+        </main>
+    </div>
+
+    <script>
+        // --- 1. CONFIGURAÇÃO DE UI MOBILE ---
+        const panelEdit = document.getElementById('panel-edit');
+        const panelPreview = document.getElementById('panel-preview');
+        const tabEdit = document.getElementById('tab-edit');
+        const tabPreview = document.getElementById('tab-preview');
+
+        function switchTab(tab) {
+            if (tab === 'edit') {
+                panelEdit.classList.remove('-translate-x-full');
+                panelPreview.classList.add('translate-x-full');
+                tabEdit.classList.add('active');
+                tabPreview.classList.remove('active');
+            } else {
+                panelEdit.classList.add('-translate-x-full'); // Move para esquerda
+                panelPreview.classList.remove('translate-x-full'); // Traz para centro
+                tabEdit.classList.remove('active');
+                tabPreview.classList.add('active');
+                
+                // Recalcular zoom ao mudar para preview
+                fitToScreen();
+                // Renderizar para garantir dados atualizados
+                render();
+            }
+        }
+
+        // Estilos de Input Helper
+        const inputs = document.querySelectorAll('.input-std');
+        inputs.forEach(i => i.classList.add('w-full', 'border', 'border-gray-300', 'rounded-md', 'p-3', 'text-sm', 'mb-2', 'focus:ring-2', 'focus:ring-blue-500', 'outline-none', 'transition'));
+
+        // Máscaras
+        IMask(document.getElementById('val_total'), { mask: 'R$ num', blocks: { num: { mask: Number, thousandsSeparator: '.', padFractionalZeros: true, radix: ',' } } });
+        IMask(document.getElementById('credor_doc'), { mask: [{ mask: '000.000.000-00' }, { mask: '00.000.000/0000-00' }] });
+        IMask(document.getElementById('dev_cpf'), { mask: '000.000.000-00' });
+        IMask(document.getElementById('ava_cpf'), { mask: '000.000.000-00' });
+
+        // --- 2. LÓGICA DE NEGÓCIO ---
+
+        function convertToWords(v) {
+            if (v === 0) return "Zero reais";
+            const unidades = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
+            const dezenas = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+            const dez_a_vinte = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
+            const centenas = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
+            
+            function getGroup(n) {
+                let u = n % 10;
+                let d = Math.floor((n % 100) / 10);
+                let c = Math.floor(n / 100);
+                let str = "";
+                if (n === 100) return "cem";
+                if (c > 0) str += centenas[c];
+                if (d > 0 || u > 0) {
+                    if (str !== "") str += " e ";
+                    if (d === 1) str += dez_a_vinte[u];
+                    else {
+                        if (d > 1) str += dezenas[d];
+                        if (d > 1 && u > 0) str += " e ";
+                        if (d !== 1 && u > 0) str += unidades[u];
+                    }
+                }
+                return str;
+            }
+
+            let inteiro = Math.floor(v);
+            let centavos = Math.round((v - inteiro) * 100);
+            let result = "";
+
+            if (inteiro > 0) {
+                let milhoes = Math.floor(inteiro / 1000000);
+                let restoMilhoes = inteiro % 1000000;
+                if (milhoes > 0) result += getGroup(milhoes) + (milhoes === 1 ? " milhão" : " milhões") + (restoMilhoes > 0 ? (restoMilhoes < 100 || (restoMilhoes % 100 === 0) ? " e " : ", ") : "");
+                let mil = Math.floor(restoMilhoes / 1000);
+                let restoMil = restoMilhoes % 1000;
+                if (mil > 0) result += (mil === 1 ? "" : getGroup(mil)) + " mil" + (restoMil > 0 ? (restoMil < 100 || (restoMil % 100 === 0) ? " e " : ", ") : "");
+                if (restoMil > 0) result += getGroup(restoMil);
+                result += (inteiro === 1 ? " real" : " reais");
+            }
+
+            if (centavos > 0) {
+                if (inteiro > 0) result += " e ";
+                result += getGroup(centavos) + (centavos === 1 ? " centavo" : " centavos");
+            }
+            return result.charAt(0).toUpperCase() + result.slice(1);
+        }
+
+        function render() {
+            const container = document.getElementById('print-area');
+            container.innerHTML = '';
+
+            const numParcelas = parseInt(document.getElementById('num_parcelas').value) || 1;
+            const valorTotalStr = document.getElementById('val_total').value;
+            const valorTotal = parseFloat(valorTotalStr.replace(/[^0-9,]/g, '').replace(',', '.')) || 0;
+            const valorParcela = valorTotal / numParcelas;
+            const dataInicio = document.getElementById('data_inicio').value;
+
+            // Dados
+            const d = {
+                controle: document.getElementById('num_controle').value,
+                credor: {
+                    nome: document.getElementById('credor_nome').value,
+                    doc: document.getElementById('credor_doc').value,
+                    qualif: document.getElementById('credor_qualif').value,
+                    end: document.getElementById('credor_end').value
+                },
+                dev: {
+                    nome: document.getElementById('dev_nome').value,
+                    cpf: document.getElementById('dev_cpf').value,
+                    rg: document.getElementById('dev_rg').value,
+                    qualif: document.getElementById('dev_qualif').value,
+                    prof: document.getElementById('dev_prof').value,
+                    end: document.getElementById('dev_end').value
+                },
+                ava: {
+                    nome: document.getElementById('ava_nome').value,
+                    cpf: document.getElementById('ava_cpf').value,
+                    rg: document.getElementById('ava_rg').value,
+                    prof: document.getElementById('ava_prof').value,
+                    end: document.getElementById('ava_end').value
+                },
+                praca: document.getElementById('praca_cidade').value
+            };
+
+            for (let i = 0; i < numParcelas; i++) {
+                let dataVenc = new Date();
+                if(dataInicio) {
+                    const parts = dataInicio.split('-');
+                    dataVenc = new Date(parts[0], parts[1]-1, parts[2]);
+                    dataVenc.setMonth(dataVenc.getMonth() + i);
+                }
+                
+                const dia = dataVenc.getDate().toString().padStart(2, '0');
+                const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+                const mes = meses[dataVenc.getMonth()];
+                const ano = dataVenc.getFullYear();
+                
+                const valorFormatado = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valorParcela);
+                const valorExtenso = convertToWords(valorParcela);
+
+                const page = document.createElement('div');
+                page.className = 'a4-page';
+                page.innerHTML = `
+                    <div class="guilloche-bg"></div>
+                    <div class="doc-content">
+                        <div class="header-box">
+                            <h1 class="doc-title">NOTA PROMISSÓRIA</h1>
+                            <div class="doc-subtitle">TÍTULO EXECUTIVO EXTRAJUDICIAL (Dec. 57.663/66)</div>
+                            <div class="flex justify-between items-end mt-2 px-2">
+                                <div class="text-left">
+                                    <div class="text-[9px] font-bold uppercase text-gray-500">Número de Controle</div>
+                                    <div class="text-base font-bold">${d.controle} - Parcela ${i+1}/${numParcelas}</div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-[9px] font-bold uppercase text-gray-500">Valor do Título</div>
+                                    <div class="value-highlight">${valorFormatado}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="section-box">
+                            <span class="section-title">1. DA PROMESSA DE PAGAMENTO</span>
+                            <div class="legal-text">
+                                No dia <strong>${dia} de ${mes} de ${ano}</strong> (Data de Vencimento), por esta única via de NOTA PROMISSÓRIA, pagarei(emos) por mim(nós) mesmo(s) ou por minha(nossa) ordem, a quantia líquida e certa de:
+                            </div>
+                            <div class="text-center font-bold text-base my-2 uppercase tracking-widest bg-gray-100 py-1 border border-dashed border-gray-400">
+                                ${valorFormatado} (${valorExtenso})
+                            </div>
+                            <div class="legal-text">
+                                O pagamento será realizado na praça de <strong>${d.praca || '.......................................................'}</strong>, em moeda corrente nacional.
+                            </div>
+                        </div>
+
+                        <div class="section-box">
+                            <span class="section-title">2. DADOS DO BENEFICIÁRIO (CREDOR)</span>
+                            <div class="field-row"><span class="field-label">Nome/Razão Social:</span><span class="field-value">${d.credor.nome || ''}</span></div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="field-row"><span class="field-label">CPF/CNPJ:</span><span class="field-value">${d.credor.doc || ''}</span></div>
+                                <div class="field-row"><span class="field-label">Qualificação:</span><span class="field-value">${d.credor.qualif || ''}</span></div>
+                            </div>
+                            <div class="field-row"><span class="field-label">Endereço:</span><span class="field-value">${d.credor.end || ''}</span></div>
+                        </div>
+
+                        <div class="section-box">
+                            <span class="section-title">3. DADOS DO EMITENTE (DEVEDOR)</span>
+                            <div class="field-row"><span class="field-label">Nome Completo:</span><span class="field-value">${d.dev.nome || ''}</span></div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="field-row"><span class="field-label">CPF:</span><span class="field-value">${d.dev.cpf || ''}</span></div>
+                                <div class="field-row"><span class="field-label">RG:</span><span class="field-value">${d.dev.rg || ''}</span></div>
+                            </div>
+                            <div class="field-row"><span class="field-label">Endereço:</span><span class="field-value">${d.dev.end || ''}</span></div>
+                        </div>
+
+                        <div class="section-box">
+                            <span class="section-title">4. DADOS DO AVALISTA (GARANTIDOR SOLIDÁRIO)</span>
+                            <div class="legal-text mb-1 text-sm italic">Pelo presente ato, constituo-me Avalista e principal pagador, solidariamente responsável pelo cumprimento desta obrigação, renunciando expressamente ao benefício de ordem.</div>
+                            <div class="field-row"><span class="field-label">Nome Completo:</span><span class="field-value">${d.ava.nome || ''}</span></div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="field-row"><span class="field-label">CPF:</span><span class="field-value">${d.ava.cpf || ''}</span></div>
+                                <div class="field-row"><span class="field-label">RG:</span><span class="field-value">${d.ava.rg || ''}</span></div>
+                            </div>
+                        </div>
+
+                        <div class="signatures-area">
+                            <div class="signature-block">
+                                <div class="signature-line"></div>
+                                <div class="sign-label">ASSINATURA DO EMITENTE (DEVEDOR)</div>
+                                <div class="text-[7pt] text-gray-500 mt-1">CPF: ${d.dev.cpf || '...................'}</div>
+                            </div>
+                            <div class="signature-block">
+                                <div class="signature-line"></div>
+                                <div class="sign-label">ASSINATURA DO AVALISTA</div>
+                                <div class="text-[7pt] text-gray-500 mt-1">CPF: ${d.ava.cpf || '...................'}</div>
+                            </div>
+                        </div>
+
+                        <div class="text-center mt-4 italic text-[9pt]">Local e Data da Emissão: _________________________________, _____/_____/_________.</div>
+
+                        <div class="footer-legal">
+                            <strong>INFORMAÇÕES LEGAIS:</strong> Este documento é regido pela Lei Uniforme de Genebra (Decreto nº 57.663/66). O não pagamento no vencimento acarretará o vencimento antecipado das demais parcelas, incidência de atualização monetária, juros legais e multa, além de protesto em cartório. Fica eleito o foro da praça de pagamento para dirimir controvérsias.
+                        </div>
+                    </div>`;
+                container.appendChild(page);
+            }
+        }
+
+        // --- 3. AJUSTE DE TELA (ZOOM) ---
+        function fitToScreen() {
+            const printArea = document.getElementById('print-area');
+            const container = document.getElementById('scroll-container');
+            
+            // Largura da A4 em px (aprox a 96dpi = 794px) ou o width definido no CSS (210mm)
+            // Vamos usar bounding client rect para precisão
+            const a4Width = 210 * 3.7795275591; // mm to px approx
+            
+            // Largura disponível na tela (subtrair padding)
+            const screenWidth = container.clientWidth - 32; // 32px de padding (p-4)
+            
+            if (screenWidth < a4Width) {
+                const scale = screenWidth / a4Width;
+                printArea.style.transform = `scale(${scale})`;
+            } else {
+                printArea.style.transform = `scale(1)`;
+            }
+        }
+
+        // --- 4. PERSISTÊNCIA ---
+        function saveData() {
+            const data = {
+                nome: document.getElementById('credor_nome').value,
+                doc: document.getElementById('credor_doc').value,
+                qualif: document.getElementById('credor_qualif').value,
+                end: document.getElementById('credor_end').value,
+                praca: document.getElementById('praca_cidade').value
+            };
+            localStorage.setItem('promissoria_mobile_data', JSON.stringify(data));
+            alert('✅ Dados do credor salvos!');
+        }
+
+        function loadData() {
+            const saved = localStorage.getItem('promissoria_mobile_data');
+            if(saved) {
+                const d = JSON.parse(saved);
+                document.getElementById('credor_nome').value = d.nome || '';
+                document.getElementById('credor_doc').value = d.doc || '';
+                document.getElementById('credor_qualif').value = d.qualif || '';
+                document.getElementById('credor_end').value = d.end || '';
+                document.getElementById('praca_cidade').value = d.praca || '';
+            }
+        }
+
+        function downloadPDF() {
+            const element = document.getElementById('print-area');
+            
+            // Temporariamente remove escala para gerar PDF com qualidade máxima
+            const originalTransform = element.style.transform;
+            element.style.transform = 'scale(1)';
+            
+            const opt = {
+                margin: 0,
+                filename: 'promissoria_mobile.pdf',
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+            
+            html2pdf().set(opt).from(element).save().then(() => {
+                // Restaura o zoom para visualização no celular
+                element.style.transform = originalTransform;
+            });
+        }
+
+        // Listeners
+        document.querySelectorAll('input').forEach(i => i.addEventListener('input', render));
+        window.addEventListener('resize', fitToScreen);
+        
+        // Init
+        window.onload = () => {
+            document.getElementById('data_inicio').value = new Date().toISOString().split('T')[0];
+            loadData();
+            render();
+            setTimeout(fitToScreen, 100); // Pequeno delay para garantir layout carregado
+        }
+    </script>
+</body>
+</html>
